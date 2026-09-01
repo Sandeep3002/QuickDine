@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kitchen Dashboard - QuickDine</title>
+    <link rel="stylesheet" href="/src/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #0f111a; padding: 20px; }
+        .order-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 20px; border-radius: 12px; margin-bottom: 20px; }
+        .order-header { display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 15px; }
+        .item-list { list-style: none; padding: 0; margin: 0; }
+        .item-list li { padding: 8px 0; border-bottom: 1px dashed rgba(255,255,255,0.05); }
+        .status-badge { padding: 5px 12px; border-radius: 20px; font-weight: 600; font-size: 0.85rem; }
+        .status-pending { background: rgba(255, 193, 7, 0.2); color: #ffc107; border: 1px solid #ffc107; }
+        .status-preparing { background: rgba(0, 123, 255, 0.2); color: #007bff; border: 1px solid #007bff; }
+        .status-ready { background: rgba(40, 167, 69, 0.2); color: #28a745; border: 1px solid #28a745; }
+        .actions { margin-top: 15px; display: flex; gap: 10px; }
+    </style>
+</head>
+<body>
+    <header class="glass-header" style="position: static; margin-bottom: 30px;">
+        <div class="logo">Kitchen<span>Dashboard</span></div>
+    </header>
+
+    <div id="orders-container" style="max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px;">
+        <h2 style="color: white; width: 100%; grid-column: 1 / -1;">Active Orders</h2>
+        <!-- Orders injected here -->
+    </div>
+
+    <script>
+        const API_URL = `http://${window.location.hostname}:8000/api/orders`;
+        const CLOUD_API_URL = 'https://crudcrud.com/api/2eab727548f24ee3b4e8ffe3d8f78eca/orders';
+
+        const fetchWithTimeout = (url, timeoutMs = 1500, options = {}) => {
+            return Promise.race([
+                fetch(url, options),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Network timeout')), timeoutMs))
+            ]);
+        };
+
+        async function fetchOrders() {
+            let ordersMap = new Map();
+
+            // 1. Try Local Storage
+            try {
+                const localOrders = JSON.parse(localStorage.getItem('quickdine_all_orders')) || [];
+                localOrders.forEach(o => {
+                    const oid = o.id || o._id || Math.random();
+                    ordersMap.set(oid, o);
+                });
+            } catch(e) {}
+
+            // 2. Try Cloud Sync API (cross-device)
+            try {
+                const cloudResp = await fetchWithTimeout(CLOUD_API_URL, 1500);
+                if (cloudResp.ok) {
+                    const cloudOrders = await cloudResp.json();
+                    if (Array.isArray(cloudOrders)) {
+                        cloudOrders.forEach(co => {
+                            const oid = co.id || co._id || ('QD-' + Math.floor(Math.random() * 900000));
+                            const rawNum = co.table_number || co.table || '1';
+                            const tNum = parseInt(rawNum.toString().replace(/[^0-9]/g, ''), 10) || 1;
+                            ordersMap.set(oid, {
+                                id: oid,
+                                table_number: tNum,
+                                items: co.items || [{ title: 'Placed Order', price: '₹' + (co.total_amount || 0), quantity: 1 }],
+                                total_amount: co.total_amount || 0,
+                                status: co.status || 'pending',
+                                created_at: co.created_at || new Date().toISOString(),
+                                _cloudId: co._id
+                            });
+                        });
+                    }
+                }
+            } catch (err) {}
+
+            // 3. Try Local Backend API
+            const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+            if (isLocalHost) {
+                try {
+                    const response = await fetchWithTimeout(API_URL, 1000);
+                    if (response.ok) {
+                        const backendOrders = await response.json();
+                        backendOrders.forEach(bo => ordersMap.set(bo.id, bo));
+                    }
+                } catch (err) {}
+            }
+
+            const orders = Array.from(ordersMap.values());
+            renderOrders(orders);
+        }
+
+        async function updateStatus(orderId, newStatus) {
+            let orders = JSON.parse(localStorage.getItem('quickdine_all_orders')) || [];
+            const idx = orders.findIndex(o => (o.id === orderId || o._id === orderId));
+            if (idx !== -1) {
+                orders[idx].status = newStatus;
+                localStorage.setItem('quickdine_all_orders', JSON.stringify(orders));
+            }
+
+            const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+            if (isLocalHost) {
+                try {
+                    await fetchWithTimeout(`${API_URL}/${orderId}/status?status=${newStatus}`, 1000, { method: 'PUT' });
+                } catch (err) {}
+            }
+
+            fetchOrders();
+        }
+
+        function renderOrders(orders) {
+            const container = document.getElementById('orders-container');
+            let html = '<h2 style="color: white; width: 100%; grid-column: 1 / -1;">Active Orders</h2>';
+            
+            const activeOrders = orders.filter(o => o.status !== 'served');
+            
+            if (activeOrders.length === 0) {
+                html += '<p style="color: var(--text-muted);">No active orders at the moment.</p>';
+            }
+
+            activeOrders.forEach(order => {
+                let badgeClass = 'status-pending';
+                if (order.status === 'preparing') badgeClass = 'status-preparing';
+                if (order.status === 'ready_for_waiter') badgeClass = 'status-ready';
+
+                html += `
+                    <div class="order-card">
+                        <div class="order-header">
+                            <div>
+                                <h3 style="margin: 0; color: white;">Table #${order.table_number}</h3>
+                                <small style="color: var(--text-muted);">${order.id}</small>
+                            </div>
+                            <span class="status-badge ${badgeClass}">${order.status.replace('_', ' ').toUpperCase()}</span>
+                        </div>
+                        <ul class="item-list">
+                            ${order.items.map(item => `
+                                <li style="color: #eee;">
+                                    <span style="font-weight: bold; color: var(--primary);">${item.quantity}x</span> ${item.title}
+                                </li>
+                            `).join('')}
+                        </ul>
+                        <div class="actions">
+                            ${order.status === 'pending' ? `<button class="cta-btn primary-btn" onclick="updateStatus('${order.id}', 'preparing')" style="font-size: 0.9rem; padding: 8px 15px;">Start Preparing</button>` : ''}
+                            ${order.status === 'preparing' ? `<button class="cta-btn primary-btn" onclick="updateStatus('${order.id}', 'ready_for_waiter')" style="font-size: 0.9rem; padding: 8px 15px; background: #28a745; box-shadow: none;">Ready for Waiter</button>` : ''}
+                            ${order.status === 'ready_for_waiter' ? `<button class="cta-btn secondary-btn" onclick="updateStatus('${order.id}', 'served')" style="font-size: 0.9rem; padding: 8px 15px;">Mark as Served</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        // Fetch initially and then poll every 3 seconds
+        fetchOrders();
+        setInterval(fetchOrders, 3000);
+    </script>
+</body>
+</html>
