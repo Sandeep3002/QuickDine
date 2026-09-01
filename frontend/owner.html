@@ -460,15 +460,15 @@ async function buildLocalTables() {
     console.warn("Cloud sync network timeout/offline mode active");
   }
 
-  // 4. Fetch Backend API
+  // 4. Fetch Backend API Orders
   try {
-    const resp = await fetchWithTimeout(`${API}/api/tables`, 1500);
+    const resp = await fetchWithTimeout(`${API}/api/orders`, 1500);
     if (resp.ok) {
-      const backendTables = await resp.json();
-      if (Array.isArray(backendTables)) {
-        backendTables.forEach(bt => {
-          if (bt.table_number && tablesMap.has(Number(bt.table_number))) {
-            tablesMap.set(Number(bt.table_number), bt);
+      const backendOrders = await resp.json();
+      if (Array.isArray(backendOrders)) {
+        backendOrders.forEach(bo => {
+          if (bo && bo.status !== 'paid' && bo.status !== 'cancelled') {
+            allOrdersMap.set(bo.id, bo);
           }
         });
       }
