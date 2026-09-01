@@ -15,7 +15,7 @@ const initCart = () => {
     const API_BASE = `${window.location.protocol}//${window.location.hostname}:${BACKEND_PORT}`;
     
     // Cloud API fallback
-    const CLOUD_API_URL = 'https://crudcrud.com/api/2eab727548f24ee3b4e8ffe3d8f78eca/orders';
+    const CLOUD_API_URL = 'https://crudcrud.com/api/e66b44dba440456fb6daba5b18d43cfa/orders';
 
     const fetchWithTimeout = (url, timeoutMs = 2000, options = {}) => {
         return Promise.race([
