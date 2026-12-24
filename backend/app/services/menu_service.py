@@ -75,7 +75,7 @@ INITIAL_MENU = [
         "desc": "Golden fried vegetable dumplings tossed in a savory garlic-soy sauce with fresh spring onions.",
         "price": "₹240",
         "category": "chinese",
-        "img": "https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=800&q=80",
+        "img": "/crispy_manchurian.png",
         "is_available": True
     },
     {
@@ -171,12 +171,26 @@ INITIAL_MENU = [
     }
 ]
 
+def price_to_int(price: str) -> int:
+    """Converts a display price like '₹340' into an integer amount."""
+    digits = "".join(ch for ch in str(price) if ch.isdigit())
+    if not digits:
+        raise ValueError(f"Invalid price '{price}'")
+    return int(digits)
+
+
+def _clean(doc: dict) -> dict:
+    doc = dict(doc)
+    doc.pop("_id", None)
+    return doc
+
+
 class MenuService:
     async def seed_initial_menu(self):
         """Seed initial menu if database is empty."""
         if db_manager.use_memory_db:
             if not db_manager.memory_menu:
-                db_manager.memory_menu = list(INITIAL_MENU)
+                db_manager.memory_menu = [item.copy() for item in INITIAL_MENU]
         else:
             col = db_manager.menu_collection
             if col is not None:
@@ -185,10 +199,8 @@ class MenuService:
                     await col.insert_many([item.copy() for item in INITIAL_MENU])
 
     async def get_menu(self, category: Optional[str] = None) -> List[dict]:
-        await self.seed_initial_menu()
-        
         if db_manager.use_memory_db:
-            items = db_manager.memory_menu
+            items = [_clean(i) for i in db_manager.memory_menu]
             if category and category != "all":
                 return [i for i in items if i.get("category") == category]
             return items
@@ -197,18 +209,28 @@ class MenuService:
         query = {}
         if category and category != "all":
             query["category"] = category
-            
-        cursor = col.find(query)
+
         items = []
-        async for doc in cursor:
-            doc["_id"] = str(doc.get("_id", doc.get("id")))
+        async for doc in col.find(query):
             if "id" not in doc:
-                doc["id"] = doc["_id"]
-            items.append(doc)
+                doc["id"] = str(doc.get("_id"))
+            items.append(_clean(doc))
         return items
 
+    async def get_items_by_ids(self, ids: List[str]) -> dict[str, dict]:
+        """Returns {menu_id: item} for the requested IDs that exist."""
+        wanted = set(ids)
+        if db_manager.use_memory_db:
+            return {i["id"]: _clean(i) for i in db_manager.memory_menu if i.get("id") in wanted}
+
+        col = db_manager.menu_collection
+        found = {}
+        async for doc in col.find({"id": {"$in": list(wanted)}}):
+            found[doc["id"]] = _clean(doc)
+        return found
+
     async def add_menu_item(self, item_data: MenuItemCreate) -> dict:
-        item_dict = item_data.dict()
+        item_dict = item_data.model_dump()
         item_id = "menu-" + str(uuid.uuid4().hex[:6])
         item_dict["id"] = item_id
 
@@ -218,7 +240,7 @@ class MenuService:
             col = db_manager.menu_collection
             await col.insert_one(item_dict.copy())
 
-        return item_dict
+        return _clean(item_dict)
 
     async def get_categories(self) -> List[str]:
         items = await self.get_menu()

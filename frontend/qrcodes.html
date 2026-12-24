@@ -95,44 +95,12 @@
 <div class="header">
   <h1>📱 Restaurant Table QR Codes</h1>
   <p>Scan any QR code below using your phone to order for that table.</p>
-  <div style="margin: 1rem 0; display: flex; justify-content: center; align-items: center; gap: 10px;">
-    <label style="font-size: 0.9rem; color: #ccc;">Host Hostname / Wi-Fi IP:</label>
-    <input type="text" id="host-ip-input" style="padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: #1a1d2e; color: #fff; font-size: 0.9rem;" />
-    <button onclick="renderQRCodes()" style="padding: 6px 14px; background: #3498db; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">Update QRs</button>
-  </div>
   <button class="print-btn" onclick="window.print()">🖨️ Print QR Cards</button>
 </div>
 
 <div class="qr-grid" id="qr-grid"></div>
 
-<script>
-  const port = window.location.port ? `:${window.location.port}` : ':5173';
-  const inputEl = document.getElementById('host-ip-input');
-  inputEl.value = window.location.hostname;
-
-  function renderQRCodes() {
-    const host = inputEl.value.trim() || window.location.hostname;
-    const SITE_BASE = `${window.location.protocol}//${host}${port}`;
-    const grid = document.getElementById('qr-grid');
-    grid.innerHTML = '';
-
-    for (let i = 1; i <= 10; i++) {
-      const targetUrl = `${SITE_BASE}/menu.html?table=${i}`;
-      const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(targetUrl)}`;
-      
-      const card = document.createElement('div');
-      card.className = 'qr-card';
-      card.innerHTML = `
-        <h2>Table #${i}</h2>
-        <img class="qr-img" src="${qrApiUrl}" alt="Table ${i} QR Code" />
-        <div class="qr-url">${targetUrl}</div>
-      `;
-      grid.appendChild(card);
-    }
-  }
-
-  renderQRCodes();
-</script>
+<script type="module" src="/src/qrcodes.js"></script>
 
 </body>
 </html>
