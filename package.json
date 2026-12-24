@@ -2,7 +2,7 @@
   "name": "quickdine",
   "private": true,
   "scripts": {
-    "postinstall": "npm --prefix frontend install && pip install -r backend/requirements.txt",
+    "setup": "npm --prefix frontend install && pip install -r backend/requirements.txt",
     "dev": "powershell -ExecutionPolicy Bypass -File start.ps1",
     "frontend": "npm --prefix frontend run dev",
     "backend": "uvicorn app.main:app --reload --port 8000 --app-dir backend"
