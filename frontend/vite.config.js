@@ -2,6 +2,13 @@ import { defineConfig } from 'vite';
 import { resolve } from 'path';
 
 export default defineConfig({
+  // In dev the browser calls /api on the Vite origin and Vite forwards it to the backend,
+  // so CORS, localhost IPv4/IPv6 and LAN-IP access all just work.
+  server: {
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
+    },
+  },
   build: {
     rollupOptions: {
       input: {

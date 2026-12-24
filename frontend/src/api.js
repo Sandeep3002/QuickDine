@@ -2,14 +2,11 @@
 
 const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
-// Set VITE_API_URL (e.g. https://quickdine-api.onrender.com) for production builds.
-// In development we fall back to port 8000 on the same host, so phones on the LAN work too.
+// Vite and Vercel proxy same-origin /api requests; use VITE_API_URL only for a dev override.
 const configuredApi = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
-export const API_BASE = configuredApi || `${window.location.protocol}//${window.location.hostname}:8000`;
-
-if (!configuredApi && !import.meta.env.DEV) {
-    console.error('VITE_API_URL is not set; API calls will go to', API_BASE);
-}
+export const API_BASE = import.meta.env.DEV && configuredApi
+    ? configuredApi
+    : window.location.origin;
 
 export const TABLE_COUNT = Number(import.meta.env.VITE_TABLE_COUNT) || 10;
 
