@@ -30,3 +30,4 @@ Thumbs.db
 
 # Copied from backend/app during the Vercel install step
 frontend/api/app/
+frontend/api/_backend/
