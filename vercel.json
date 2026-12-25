@@ -1,17 +1,12 @@
 {
-  "framework": null,
-  "installCommand": "cd frontend 2>/dev/null; rm -rf api/_backend && mkdir -p api/_backend && cp -r ../backend/app api/_backend/app && npm install",
-  "buildCommand": "cd frontend 2>/dev/null; npm run build && if [ -f ../vercel.json ]; then rm -rf ../dist && cp -r dist ../dist; fi",
-  "outputDirectory": "dist",
-  "functions": {
-    "api/index.py": {
-      "includeFiles": "api/_backend/**"
-    }
-  },
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "/api/index"
-    }
-  ]
+    "framework":  null,
+    "installCommand":  "cd frontend 2\u003e/dev/null; rm -rf api/_backend \u0026\u0026 mkdir -p api/_backend \u0026\u0026 cp -r ../backend/app api/_backend/app \u0026\u0026 npm install",
+    "buildCommand":  "cd frontend 2\u003e/dev/null; npm run build \u0026\u0026 if [ -f ../vercel.json ]; then rm -rf ../dist \u0026\u0026 cp -r dist ../dist; fi",
+    "outputDirectory":  "dist",
+    "rewrites":  [
+                     {
+                         "source":  "/api/:path*",
+                         "destination":  "/api/index"
+                     }
+                 ]
 }
