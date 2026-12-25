@@ -128,7 +128,8 @@ let menuPromise = null;
 
 export function loadMenu() {
     if (!menuPromise) {
-        menuPromise = apiFetch('/api/menu').catch(err => {
+        // First request after idle starts a cold serverless function and a MongoDB connection
+        menuPromise = apiFetch('/api/menu', { timeoutMs: 20000 }).catch(err => {
             menuPromise = null; // allow retry
             throw err;
         });

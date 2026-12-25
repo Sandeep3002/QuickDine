@@ -28,9 +28,11 @@ To test on a phone over Wi-Fi, set `VITE_SITE_URL=http://<your-PC-LAN-IP>:5173` 
 
 ## Deploying
 
-1. **Database:** create a MongoDB Atlas cluster and copy its connection string.
-2. **Backend (HTTPS):** on Render, choose *New → Blueprint* and point it at this repo; `render.yaml` builds `backend/Dockerfile`. Set `MONGO_URL`, `OWNER_PASSWORD`, and `KITCHEN_PASSWORD`. MongoDB is required because the production blueprint disables the in-memory fallback. The API is served at `https://quickdine-api.onrender.com`.
-3. **Frontend:** on Vercel, deploy this repo. The root `vercel.json` builds `frontend/` and proxies `/api/*` requests to the Render backend, so production uses same-origin requests and does not need `VITE_API_URL` or production CORS configuration. If Render assigns a different service hostname, update the rewrite destination in `vercel.json`.
+The whole app (frontend and API) deploys as one Vercel project.
+
+1. **Database:** create a MongoDB Atlas cluster, allow network access from `0.0.0.0/0`, and copy its `mongodb+srv://` connection string.
+2. **Vercel:** import this repo with Root Directory `./` and preset *Other*. The root `vercel.json` builds `frontend/` and routes `/api/*` to the FastAPI app in `api/index.py`.
+3. **Environment variables:** set `MONGO_URL`, `ALLOW_MEMORY_DB=false`, `AUTH_SECRET`, `OWNER_PASSWORD`, `KITCHEN_PASSWORD`, and `ENABLE_DOCS=false`, then redeploy.
 
 ## Staff pages
 
