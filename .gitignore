@@ -27,3 +27,6 @@ Thumbs.db
 
 .env.local
 .env.*.local
+
+# Copied from backend/app during the Vercel install step
+frontend/api/app/

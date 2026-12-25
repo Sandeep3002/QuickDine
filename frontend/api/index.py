@@ -1,9 +1,14 @@
-# Vercel serverless entry point: serves the FastAPI backend under /api on the same domain as the frontend
+# Vercel serverless entry point when the Vercel project root is frontend/.
+# The install step copies backend/app to frontend/api/app; locally it falls back to ../../backend.
 import asyncio
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))
+_here = os.path.dirname(os.path.abspath(__file__))
+if not os.path.isdir(os.path.join(_here, "app")):
+    sys.path.insert(0, os.path.join(_here, "..", "..", "backend"))
+else:
+    sys.path.insert(0, _here)
 
 from app.main import app as fastapi_app  # noqa: E402
 from app.database.database import db_manager  # noqa: E402
