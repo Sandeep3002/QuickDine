@@ -1,5 +1,6 @@
+import asyncio
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database.database import db_manager
@@ -11,10 +12,24 @@ from app.routes.tables import router as tables_router
 from app.routes.health import router as health_router
 
 
+_init_lock = asyncio.Lock()
+_ready = False
+
+
+async def ensure_storage_ready():
+    global _ready
+    if _ready:
+        return
+    async with _init_lock:
+        if not _ready:
+            await db_manager.connect_to_storage()
+            await menu_service.seed_initial_menu()
+            _ready = True
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await db_manager.connect_to_storage()
-    await menu_service.seed_initial_menu()
+    await ensure_storage_ready()
     yield
     await db_manager.close_connection()
 
@@ -38,6 +53,13 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+# Serverless hosts (Vercel) may skip lifespan, so also connect on the first request
+@app.middleware("http")
+async def storage_ready_middleware(request: Request, call_next):
+    await ensure_storage_ready()
+    return await call_next(request)
+
 
 app.include_router(auth_router)
 app.include_router(orders_router)
