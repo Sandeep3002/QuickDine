@@ -1,4 +1,5 @@
 // api.js - shared backend client, auth token storage and HTML escaping
+import fallbackMenu from './menu-fallback.json';
 
 const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
@@ -129,8 +130,10 @@ export function loadMenu() {
     if (!menuPromise) {
         // First request after idle starts a cold serverless function and a MongoDB connection
         menuPromise = apiFetch('/api/menu', { timeoutMs: 20000 }).catch(err => {
-            menuPromise = null; // allow retry
-            throw err;
+            menuPromise = null; // try the API again next time
+            // Backend unreachable: show the bundled default menu instead of an error
+            console.warn('Menu API unavailable, using bundled menu:', err.message);
+            return fallbackMenu;
         });
     }
     return menuPromise;
