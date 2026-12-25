@@ -15,9 +15,67 @@ const BADGE_CLASS = { pending: 'status-pending', preparing: 'status-preparing', 
 
 const container = document.getElementById('orders-container');
 const busy = new Set(); // order IDs with a status update in flight
+const seenPaid = new Set(); // paid order IDs already announced
+let firstLoad = true;
 let polling = false;
 
-function renderOrders(orders, errorMessage) {
+const RECENT_PAID_LIMIT = 8;
+
+// Owner settled a table: orders turn 'paid'; group them per table for the kitchen's cleared list
+function groupPaidByTable(paidOrders) {
+    const groups = new Map();
+    paidOrders
+        .slice()
+        .sort((a, b) => String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at)))
+        .forEach(order => {
+            // One settle call marks all of a table's orders paid within the same second
+            const key = `${order.table_number}|${String(order.updated_at || '').slice(0, 19)}`;
+            if (!groups.has(key)) groups.set(key, { table: order.table_number, time: order.updated_at || order.created_at, orders: [] });
+            groups.get(key).orders.push(order);
+        });
+    return [...groups.values()].slice(0, RECENT_PAID_LIMIT);
+}
+
+function showToast(message) {
+    let host = document.getElementById('kitchen-toasts');
+    if (!host) {
+        host = document.createElement('div');
+        host.id = 'kitchen-toasts';
+        host.style.cssText = 'position: fixed; top: 90px; right: 20px; z-index: 4000; display: flex; flex-direction: column; gap: 10px;';
+        document.body.appendChild(host);
+    }
+    const toast = document.createElement('div');
+    toast.style.cssText = 'background: rgba(46, 213, 115, 0.95); color: #0b0d12; font-weight: 700; padding: 12px 18px; border-radius: 12px; box-shadow: 0 8px 25px rgba(0,0,0,0.4);';
+    toast.textContent = message;
+    host.appendChild(toast);
+    setTimeout(() => toast.remove(), 6000);
+}
+
+function renderPaid(paidOrders) {
+    const groups = groupPaidByTable(paidOrders);
+    let html = '<h2 style="color: white; width: 100%; grid-column: 1 / -1; margin-top: 30px;">Paid &amp; Cleared Tables</h2>';
+    if (groups.length === 0) {
+        return html + '<p style="color: var(--text-muted); grid-column: 1 / -1;">No tables have been settled yet.</p>';
+    }
+    groups.forEach(group => {
+        const items = group.orders.flatMap(o => o.items || []).map(item => `
+            <li style="color: #bbb;"><span style="font-weight: bold;">${escapeHtml(item.quantity)}x</span> ${escapeHtml(item.title)}</li>`).join('');
+        html += `
+            <div class="order-card" style="opacity: 0.85; border-color: rgba(46, 213, 115, 0.4);">
+                <div class="order-header">
+                    <div>
+                        <h3 style="margin: 0; color: white;">Table #${escapeHtml(group.table)}</h3>
+                        <small style="color: var(--text-muted);">${escapeHtml(group.orders.length)} order(s) · ${escapeHtml(new Date(group.time).toLocaleTimeString())}</small>
+                    </div>
+                    <span class="status-badge" style="background: rgba(46, 213, 115, 0.2); color: #2ed573; border: 1px solid #2ed573;">PAID · TABLE CLEARED</span>
+                </div>
+                <ul class="item-list">${items}</ul>
+            </div>`;
+    });
+    return html;
+}
+
+function renderOrders(orders, errorMessage, paidOrders = []) {
     let html = '<h2 style="color: white; width: 100%; grid-column: 1 / -1;">Active Orders</h2>';
     if (errorMessage) {
         html += `<p role="alert" style="grid-column: 1 / -1; color: #ff6b81;">${escapeHtml(errorMessage)}</p>`;
@@ -50,16 +108,27 @@ function renderOrders(orders, errorMessage) {
                 </div>
             </div>`;
     });
-    container.innerHTML = html;
+    container.innerHTML = html + renderPaid(paidOrders);
 }
 
 async function fetchOrders() {
     if (polling) return; // never overlap polls
     polling = true;
     try {
-        const orders = await staffFetch(ROLE, TITLE, '/api/orders?status=pending,preparing,ready_for_waiter');
+        const all = await staffFetch(ROLE, TITLE, '/api/orders?status=pending,preparing,ready_for_waiter,paid');
+        const orders = all.filter(o => o.status !== 'paid');
+        const paid = all.filter(o => o.status === 'paid');
         orders.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))); // oldest first
-        renderOrders(orders);
+
+        const newlyPaidTables = new Set();
+        paid.forEach(o => {
+            if (!seenPaid.has(o.id) && !firstLoad) newlyPaidTables.add(o.table_number);
+            seenPaid.add(o.id);
+        });
+        newlyPaidTables.forEach(t => showToast(`Table ${t} has paid – table cleared`));
+        firstLoad = false;
+
+        renderOrders(orders, null, paid);
     } catch (err) {
         renderOrders([], `Could not load orders: ${err.message}`);
     } finally {
