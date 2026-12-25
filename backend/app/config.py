@@ -25,7 +25,8 @@ class Settings(BaseModel):
     APP_VERSION: str = "1.1.0"
 
     # MongoDB Config
-    MONGO_URL: str = os.getenv("MONGO_URL", "mongodb://localhost:27017")
+    # MONGODB_URI is what Vercel's MongoDB Atlas integration sets automatically
+    MONGO_URL: str = os.getenv("MONGO_URL") or os.getenv("MONGODB_URI") or "mongodb://localhost:27017"
     DB_NAME: str = os.getenv("DB_NAME", "quickdine")
     MONGO_TIMEOUT_MS: int = 2000
     # In production set ALLOW_MEMORY_DB=false so a bad MONGO_URL fails loudly instead of losing data
