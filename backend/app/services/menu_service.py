@@ -153,7 +153,7 @@ INITIAL_MENU = [
     },
     {
         "id": "menu-17",
-        "title": "Wagyu Beef Burger",
+        "title": "Wagyu Burger",
         "desc": "Half-pound Wagyu patty, aged cheddar, caramelized onions, brioche bun, and crisp fries.",
         "price": "₹320",
         "category": "western",
