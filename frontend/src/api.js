@@ -2,11 +2,10 @@
 
 const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
-// Vite and Vercel proxy same-origin /api requests; use VITE_API_URL only for a dev override.
+// VITE_API_URL points at a separately deployed backend (e.g. the backend Vercel project);
+// when unset, requests go to /api on this origin (Vite dev proxy).
 const configuredApi = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
-export const API_BASE = import.meta.env.DEV && configuredApi
-    ? configuredApi
-    : window.location.origin;
+export const API_BASE = configuredApi || window.location.origin;
 
 export const TABLE_COUNT = Number(import.meta.env.VITE_TABLE_COUNT) || 10;
 

@@ -39,6 +39,8 @@ class Settings(BaseModel):
     CORS_ORIGINS: list[str] = _env_list(
         "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
     )
+    # Also allow any Vercel deployment of the frontend (auth uses bearer tokens, not cookies)
+    CORS_ORIGIN_REGEX: str = os.getenv("CORS_ORIGIN_REGEX", r"https://.*\.vercel\.app")
 
     # Staff auth. When false, the owner/kitchen dashboards and staff endpoints are open to anyone.
     AUTH_REQUIRED: bool = _env_bool("AUTH_REQUIRED", False)
