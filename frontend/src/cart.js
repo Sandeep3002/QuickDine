@@ -23,9 +23,16 @@ const initCart = () => {
     const tableFromUrl = parseTable(urlParams.get('table'));
     if (tableFromUrl) localStorage.setItem('quickdine_qr_scanned', 'true');
 
-    let currentTable = tableFromUrl || parseTable(localStorage.getItem('quickdine_table'));
-    if (currentTable) localStorage.setItem('quickdine_table', String(currentTable));
-    else localStorage.removeItem('quickdine_table');
+    // sessionStorage is per browser tab, so a second table's QR opened in another tab can't take over this one
+    let currentTable = tableFromUrl
+        || parseTable(sessionStorage.getItem('quickdine_table'))
+        || parseTable(localStorage.getItem('quickdine_table'));
+    if (currentTable) {
+        sessionStorage.setItem('quickdine_table', String(currentTable));
+        localStorage.setItem('quickdine_table', String(currentTable));
+    } else {
+        localStorage.removeItem('quickdine_table');
+    }
 
     // A scanned QR locks the table (no table picker)
     const isQrScanned = Boolean(tableFromUrl || (currentTable && localStorage.getItem('quickdine_qr_scanned')));
@@ -76,16 +83,23 @@ const initCart = () => {
     const cartModal = document.getElementById('cart-modal');
     const qrModal = document.getElementById('qr-modal');
 
+    // Each table keeps its own cart, so tables opened on the same device never share or clear each other's items.
+    const cartKey = (table) => `quickdine_cart_table_${table || 'none'}`;
+
     // Cart lines: { menu_id, title, price, quantity }. Old carts without menu_id are discarded.
-    let cart = [];
-    try {
-        const saved = JSON.parse(localStorage.getItem('quickdine_cart') || '[]');
-        if (Array.isArray(saved)) {
-            cart = saved.filter(i => i && typeof i.menu_id === 'string' && Number.isInteger(i.quantity) && i.quantity > 0);
+    const loadCart = (table) => {
+        try {
+            const saved = JSON.parse(localStorage.getItem(cartKey(table)) || '[]');
+            if (Array.isArray(saved)) {
+                return saved.filter(i => i && typeof i.menu_id === 'string' && Number.isInteger(i.quantity) && i.quantity > 0);
+            }
+        } catch (e) {
+            console.warn('Discarding unreadable saved cart', e);
         }
-    } catch (e) {
-        console.warn('Discarding unreadable saved cart', e);
-    }
+        return [];
+    };
+    let cart = loadCart(currentTable);
+    localStorage.removeItem('quickdine_cart'); // old shared cart from before per-table carts
     localStorage.removeItem('quickdine_placed_orders');
     localStorage.removeItem('quickdine_all_orders');
 
@@ -124,6 +138,10 @@ const initCart = () => {
         const table = parseTable(newTable);
         if (!table) return;
         currentTable = table;
+        cart = loadCart(table);
+        pendingRequestId = null;
+        updateHeaderBadge();
+        sessionStorage.setItem('quickdine_table', String(table));
         localStorage.setItem('quickdine_table', String(table));
         const newUrl = new URL(window.location.href);
         newUrl.searchParams.set('table', String(table));
@@ -134,7 +152,7 @@ const initCart = () => {
     };
 
     const saveCart = () => {
-        localStorage.setItem('quickdine_cart', JSON.stringify(cart));
+        localStorage.setItem(cartKey(currentTable), JSON.stringify(cart));
         pendingRequestId = null;
         updateHeaderBadge();
     };
@@ -281,11 +299,12 @@ const initCart = () => {
         renderCartView();
         if (!pendingRequestId) pendingRequestId = randomId();
 
+        const orderTable = currentTable;
         try {
             const order = await apiFetch('/api/orders', {
                 method: 'POST',
                 body: {
-                    table_number: currentTable,
+                    table_number: orderTable,
                     items: cart.map(i => ({ menu_id: i.menu_id, quantity: i.quantity })),
                     client_request_id: pendingRequestId,
                 },
